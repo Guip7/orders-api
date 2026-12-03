@@ -1,3 +1,4 @@
+import asyncio
 import uuid
 from typing import Annotated
 
@@ -25,6 +26,7 @@ class UserService:
 
     async def register(self, email: str, password: str) -> User:
         email = normalize_email(email)
+        hashed_password = await asyncio.to_thread(hash_password, password)
 
         # Caminho rápido: evita gastar um hash argon2 (~200 ms) à toa.
         if await self._repository.get_by_email(email) is not None:
@@ -32,7 +34,7 @@ class UserService:
 
         try:
             user = await self._repository.create(
-                email=email, hashed_password=hash_password(password)
+                email=email, hashed_password=hashed_password
             )
             await self._session.commit()
         except IntegrityError as exc:

@@ -1,16 +1,32 @@
+import asyncio
 import os
-from collections.abc import Iterator
+from collections.abc import AsyncIterator, Iterator
 
 import pytest
+from argon2 import PasswordHasher
+from fastapi.testclient import TestClient
+from sqlalchemy import text
+from sqlalchemy.ext.asyncio import (
+    AsyncSession,
+    async_sessionmaker,
+    create_async_engine,
+)
+from sqlalchemy.pool import NullPool
 
-# Precisa rodar antes de qualquer import de `app.main` (que lê as Settings).
+# Precisam rodar antes de qualquer import de `app.main` (que lê as Settings).
 os.environ.setdefault(
     "DATABASE_URL", "postgresql+asyncpg://user:pass@localhost:5432/test"
 )
-
 os.environ.setdefault("SECRET_KEY", "test-secret-key-with-at-least-32-characters")
 
+from app.core import security  # noqa: E402
 from app.core.config import get_settings  # noqa: E402
+from app.core.db import Base, get_session  # noqa: E402
+from app.main import app  # noqa: E402
+
+DEFAULT_TEST_DATABASE_URL = (
+    "postgresql+asyncpg://orders:orders_dev_password@localhost:5432/orders_test"
+)
 
 
 @pytest.fixture(autouse=True)
@@ -18,3 +34,64 @@ def _clear_settings_cache() -> Iterator[None]:
     get_settings.cache_clear()
     yield
     get_settings.cache_clear()
+
+
+@pytest.fixture(autouse=True)
+def _fast_password_hasher(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Só nos testes: parâmetros mínimos do argon2 para a suíte não ficar lenta."""
+    monkeypatch.setattr(
+        security,
+        "_password_hasher",
+        PasswordHasher(time_cost=1, memory_cost=8, parallelism=1),
+    )
+
+
+@pytest.fixture(scope="session")
+def test_database_url() -> Iterator[str]:
+    """Banco de teste real (Postgres). Recria o schema uma vez por sessão."""
+    url = os.environ.get("TEST_DATABASE_URL", DEFAULT_TEST_DATABASE_URL)
+
+    async def setup() -> None:
+        engine = create_async_engine(url, poolclass=NullPool)
+        try:
+            async with engine.begin() as conn:
+                await conn.run_sync(Base.metadata.drop_all)
+                await conn.run_sync(Base.metadata.create_all)
+        finally:
+            await engine.dispose()
+
+    try:
+        asyncio.run(setup())
+    except Exception as exc:
+        if os.environ.get("CI"):
+            raise
+        pytest.skip(
+            f"Postgres de teste indisponível ({exc.__class__.__name__}). "
+            "Suba o banco e crie o database `orders_test`."
+        )
+    yield url
+
+
+@pytest.fixture
+def client(test_database_url: str) -> Iterator[TestClient]:
+    # NullPool: cada operação abre a própria conexão, sem prender o pool a um loop.
+    engine = create_async_engine(test_database_url, poolclass=NullPool)
+    maker = async_sessionmaker(engine, expire_on_commit=False)
+
+    async def override_get_session() -> AsyncIterator[AsyncSession]:
+        async with maker() as session:
+            yield session
+
+    app.dependency_overrides[get_session] = override_get_session
+    with TestClient(app) as test_client:
+        yield test_client
+    app.dependency_overrides.clear()
+
+    async def cleanup() -> None:
+        async with engine.begin() as conn:
+            await conn.execute(
+                text("TRUNCATE TABLE refresh_tokens, users RESTART IDENTITY CASCADE")
+            )
+        await engine.dispose()
+
+    asyncio.run(cleanup())

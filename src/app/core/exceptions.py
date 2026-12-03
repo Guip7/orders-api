@@ -12,3 +12,7 @@ class InvalidTokenError(Exception):
 
 class TokenExpiredError(InvalidTokenError):
     """Token válido, porém expirado."""
+
+
+class InvalidCredentialsError(Exception):
+    """E-mail ou senha incorretos (a mensagem não diz qual dos dois)."""
