@@ -1,6 +1,7 @@
 import asyncio
 import os
-from collections.abc import AsyncIterator, Iterator
+from collections.abc import AsyncIterator, Callable, Iterator
+from typing import Any
 
 import pytest
 from argon2 import PasswordHasher
@@ -95,3 +96,21 @@ def client(test_database_url: str) -> Iterator[TestClient]:
         await engine.dispose()
 
     asyncio.run(cleanup())
+
+
+@pytest.fixture
+def db_execute(test_database_url: str) -> Callable[..., None]:
+    """Roda um SQL direto no banco de teste (para preparar cenários)."""
+
+    def run(statement: str, params: dict[str, Any] | None = None) -> None:
+        async def _run() -> None:
+            engine = create_async_engine(test_database_url, poolclass=NullPool)
+            try:
+                async with engine.begin() as conn:
+                    await conn.execute(text(statement), params or {})
+            finally:
+                await engine.dispose()
+
+        asyncio.run(_run())
+
+    return run

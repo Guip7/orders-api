@@ -19,6 +19,12 @@ class UserRepository:
         result = await self._session.execute(select(User).where(User.email == email))
         return result.scalar_one_or_none()
 
+    async def list_all(self, limit: int, offset: int) -> list[User]:
+        result = await self._session.execute(
+            select(User).order_by(User.created_at, User.id).limit(limit).offset(offset)
+        )
+        return list(result.scalars().all())
+
     async def create(
         self,
         email: str,

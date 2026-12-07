@@ -16,3 +16,7 @@ class TokenExpiredError(InvalidTokenError):
 
 class InvalidCredentialsError(Exception):
     """E-mail ou senha incorretos (a mensagem não diz qual dos dois)."""
+
+
+class PermissionDeniedError(Exception):
+    """Usuário autenticado, mas sem o papel necessário para a ação."""
