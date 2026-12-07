@@ -5,6 +5,7 @@ from app.core.exceptions import (
     EmailAlreadyRegisteredError,
     InvalidCredentialsError,
     InvalidTokenError,
+    PermissionDeniedError,
 )
 
 _UNAUTHORIZED_HEADERS = {"WWW-Authenticate": "Bearer"}
@@ -37,4 +38,12 @@ def register_exception_handlers(app: FastAPI) -> None:
             status_code=401,
             content={"detail": "invalid or expired token"},
             headers=_UNAUTHORIZED_HEADERS,
+        )
+
+    @app.exception_handler(PermissionDeniedError)
+    async def permission_denied(
+        request: Request, exc: PermissionDeniedError
+    ) -> JSONResponse:
+        return JSONResponse(
+            status_code=403, content={"detail": "not enough permissions"}
         )

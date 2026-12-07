@@ -50,6 +50,9 @@ class UserService:
     async def get_by_email(self, email: str) -> User | None:
         return await self._repository.get_by_email(normalize_email(email))
 
+    async def list_users(self, limit: int, offset: int) -> list[User]:
+        return await self._repository.list_all(limit=limit, offset=offset)
+
 
 def get_user_service(session: SessionDep) -> UserService:
     return UserService(session=session, repository=UserRepository(session))
