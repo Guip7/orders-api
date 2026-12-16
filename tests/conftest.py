@@ -25,6 +25,8 @@ from app.core.config import get_settings  # noqa: E402
 from app.core.db import Base, get_session  # noqa: E402
 from app.main import app  # noqa: E402
 
+TRUNCATE_ALL = "TRUNCATE TABLE refresh_tokens, users, products RESTART IDENTITY CASCADE"
+
 DEFAULT_TEST_DATABASE_URL = (
     "postgresql+asyncpg://orders:orders_dev_password@localhost:5432/orders_test"
 )
@@ -90,16 +92,14 @@ def client(test_database_url: str) -> Iterator[TestClient]:
 
     async def cleanup() -> None:
         async with engine.begin() as conn:
-            await conn.execute(
-                text("TRUNCATE TABLE refresh_tokens, users RESTART IDENTITY CASCADE")
-            )
+            await conn.execute(text(TRUNCATE_ALL))
         await engine.dispose()
 
     asyncio.run(cleanup())
 
 
 @pytest.fixture
-def db_execute(test_database_url: str) -> Callable[..., None]:
+def db_execute(test_database_url: str) -> Iterator[Callable[..., None]]:
     """Roda um SQL direto no banco de teste (para preparar cenários)."""
 
     def run(statement: str, params: dict[str, Any] | None = None) -> None:
@@ -113,4 +113,5 @@ def db_execute(test_database_url: str) -> Callable[..., None]:
 
         asyncio.run(_run())
 
-    return run
+    yield run
+    run(TRUNCATE_ALL)
