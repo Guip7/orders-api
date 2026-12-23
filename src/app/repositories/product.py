@@ -1,6 +1,6 @@
 from uuid import UUID
 
-from sqlalchemy import select
+from sqlalchemy import BigInteger, cast, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.models.product import Product
@@ -25,3 +25,15 @@ class ProductRepository:
             .offset(offset)
         )
         return list(await self._session.scalars(query))
+
+    async def adjust_stock(self, product_id: UUID, delta: int) -> Product | None:
+        # A soma intermediária precisa caber mesmo quando o ajuste for recusado.
+        balance = cast(Product.stock_quantity, BigInteger) + delta
+        statement = (
+            update(Product)
+            .where(Product.id == product_id, balance.between(0, 2147483647))
+            .values(stock_quantity=balance)
+            .returning(Product)
+            .execution_options(populate_existing=True, synchronize_session=False)
+        )
+        return await self._session.scalar(statement)

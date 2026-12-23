@@ -44,3 +44,15 @@ class ProductRead(BaseModel):
     stock_quantity: int
     is_active: bool
     created_at: datetime
+
+
+class StockAdjustment(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    delta: int = Field(strict=True, ge=-2147483647, le=2147483647)
+
+    @field_validator("delta")
+    @classmethod
+    def nonzero(cls, value: int) -> int:
+        if value == 0:
+            raise ValueError("delta must be nonzero")
+        return value

@@ -28,3 +28,11 @@ class DuplicateSkuError(Exception):
 
 class ProductNotFoundError(Exception):
     """Produto não encontrado."""
+
+
+class InsufficientStockError(Exception):
+    """A retirada ultrapassaria o saldo."""
+
+
+class StockLimitError(Exception):
+    """O saldo ultrapassaria a capacidade da coluna de estoque."""
