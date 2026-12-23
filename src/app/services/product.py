@@ -8,7 +8,12 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.db import SessionDep
-from app.core.exceptions import DuplicateSkuError, ProductNotFoundError
+from app.core.exceptions import (
+    DuplicateSkuError,
+    InsufficientStockError,
+    ProductNotFoundError,
+    StockLimitError,
+)
 from app.models.product import Product
 from app.repositories.product import ProductRepository
 from app.schemas.product import ProductCreate, ProductUpdate
@@ -58,6 +63,17 @@ class ProductService:
                 setattr(product, field, value)
             await self._repository.save(product)
         return product
+
+    async def adjust_stock(self, product_id: UUID, delta: int) -> Product:
+        async with self._transaction():
+            product = await self._repository.adjust_stock(product_id, delta)
+            if product is None:
+                # Só consultamos a existência se o UPDATE não alterou nenhuma linha.
+                await self.get(product_id)
+                if delta < 0:
+                    raise InsufficientStockError
+                raise StockLimitError
+            return product
 
     async def deactivate(self, product_id: UUID) -> None:
         await self.update(product_id, ProductUpdate(is_active=False))

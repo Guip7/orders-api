@@ -4,7 +4,12 @@ from uuid import UUID
 from fastapi import APIRouter, Depends, Query
 
 from app.core.deps import require_admin
-from app.schemas.product import ProductCreate, ProductRead, ProductUpdate
+from app.schemas.product import (
+    ProductCreate,
+    ProductRead,
+    ProductUpdate,
+    StockAdjustment,
+)
 from app.services.product import ProductServiceDep
 
 router = APIRouter(
@@ -46,3 +51,12 @@ async def update_product(
 @router.delete("/{product_id}", status_code=204)
 async def deactivate_product(product_id: UUID, service: ProductServiceDep) -> None:
     await service.deactivate(product_id)
+
+
+@router.post("/{product_id}/stock-adjustments")
+async def adjust_stock(
+    product_id: UUID, data: StockAdjustment, service: ProductServiceDep
+) -> ProductRead:
+    return ProductRead.model_validate(
+        await service.adjust_stock(product_id, data.delta)
+    )

@@ -4,10 +4,12 @@ from fastapi.responses import JSONResponse
 from app.core.exceptions import (
     DuplicateSkuError,
     EmailAlreadyRegisteredError,
+    InsufficientStockError,
     InvalidCredentialsError,
     InvalidTokenError,
     PermissionDeniedError,
     ProductNotFoundError,
+    StockLimitError,
 )
 
 _UNAUTHORIZED_HEADERS = {"WWW-Authenticate": "Bearer"}
@@ -59,3 +61,13 @@ def register_exception_handlers(app: FastAPI) -> None:
     @app.exception_handler(DuplicateSkuError)
     async def duplicate_sku(request: Request, exc: DuplicateSkuError) -> JSONResponse:
         return JSONResponse(status_code=409, content={"detail": "SKU already exists"})
+
+    @app.exception_handler(InsufficientStockError)
+    async def insufficient(
+        request: Request, exc: InsufficientStockError
+    ) -> JSONResponse:
+        return JSONResponse(status_code=409, content={"detail": "insufficient stock"})
+
+    @app.exception_handler(StockLimitError)
+    async def limit(request: Request, exc: StockLimitError) -> JSONResponse:
+        return JSONResponse(status_code=409, content={"detail": "stock limit exceeded"})
