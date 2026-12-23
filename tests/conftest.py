@@ -128,3 +128,20 @@ async def session_maker(
         async with engine.begin() as conn:
             await conn.execute(text(TRUNCATE_ALL))
         await engine.dispose()
+
+
+@pytest.fixture
+def customer_headers(client: TestClient) -> dict[str, str]:
+    email = "catalog@example.com"
+    password = "catalog-test-password"
+    client.post("/auth/register", json={"email": email, "password": password})
+    login = client.post("/auth/login", data={"username": email, "password": password})
+    return {"Authorization": "Bearer " + login.json()["access_token"]}
+
+
+@pytest.fixture
+def admin_headers(
+    customer_headers: dict[str, str], db_execute: Callable[..., None]
+) -> dict[str, str]:
+    db_execute("UPDATE users SET role='admin' WHERE email='catalog@example.com'")
+    return customer_headers

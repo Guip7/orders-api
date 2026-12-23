@@ -2,10 +2,12 @@ from fastapi import FastAPI, Request
 from fastapi.responses import JSONResponse
 
 from app.core.exceptions import (
+    DuplicateSkuError,
     EmailAlreadyRegisteredError,
     InvalidCredentialsError,
     InvalidTokenError,
     PermissionDeniedError,
+    ProductNotFoundError,
 )
 
 _UNAUTHORIZED_HEADERS = {"WWW-Authenticate": "Bearer"}
@@ -47,3 +49,13 @@ def register_exception_handlers(app: FastAPI) -> None:
         return JSONResponse(
             status_code=403, content={"detail": "not enough permissions"}
         )
+
+    @app.exception_handler(ProductNotFoundError)
+    async def missing_product(
+        request: Request, exc: ProductNotFoundError
+    ) -> JSONResponse:
+        return JSONResponse(status_code=404, content={"detail": "product not found"})
+
+    @app.exception_handler(DuplicateSkuError)
+    async def duplicate_sku(request: Request, exc: DuplicateSkuError) -> JSONResponse:
+        return JSONResponse(status_code=409, content={"detail": "SKU already exists"})
