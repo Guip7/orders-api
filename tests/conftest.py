@@ -115,3 +115,16 @@ def db_execute(test_database_url: str) -> Iterator[Callable[..., None]]:
 
     yield run
     run(TRUNCATE_ALL)
+
+
+@pytest.fixture
+async def session_maker(
+    test_database_url: str,
+) -> AsyncIterator[async_sessionmaker[AsyncSession]]:
+    engine = create_async_engine(test_database_url, poolclass=NullPool)
+    try:
+        yield async_sessionmaker(engine, expire_on_commit=False)
+    finally:
+        async with engine.begin() as conn:
+            await conn.execute(text(TRUNCATE_ALL))
+        await engine.dispose()

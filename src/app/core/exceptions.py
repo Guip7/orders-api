@@ -20,3 +20,11 @@ class InvalidCredentialsError(Exception):
 
 class PermissionDeniedError(Exception):
     """Usuário autenticado, mas sem o papel necessário para a ação."""
+
+
+class DuplicateSkuError(Exception):
+    """SKU já usado por outro produto."""
+
+
+class ProductNotFoundError(Exception):
+    """Produto não encontrado."""
