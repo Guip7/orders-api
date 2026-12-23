@@ -16,7 +16,14 @@ from app.core.exceptions import (
 )
 from app.models.product import Product
 from app.repositories.product import ProductRepository
-from app.schemas.product import ProductCreate, ProductUpdate
+from app.schemas.product import (
+    CatalogPage,
+    CatalogQuery,
+    ProductCreate,
+    ProductRead,
+    ProductUpdate,
+)
+from app.services.catalog_cursor import decode_cursor, encode_cursor
 
 
 class ProductService:
@@ -74,6 +81,29 @@ class ProductService:
                     raise InsufficientStockError
                 raise StockLimitError
             return product
+
+    async def get_active(self, product_id: UUID) -> Product:
+        product = await self.get(product_id)
+        if not product.is_active:
+            raise ProductNotFoundError
+        return product
+
+    async def catalog(self, filters: CatalogQuery) -> CatalogPage:
+        before = decode_cursor(filters.cursor) if filters.cursor is not None else None
+        # Uma linha extra indica se existe outra página sem contar todo o catálogo.
+        rows = await self._repository.list_active(
+            q=filters.q,
+            min_price=filters.min_price,
+            max_price=filters.max_price,
+            in_stock=filters.in_stock,
+            before=before,
+            limit=filters.limit + 1,
+        )
+        items = [ProductRead.model_validate(row) for row in rows[: filters.limit]]
+        cursor = None
+        if len(rows) > filters.limit:
+            cursor = encode_cursor(items[-1].created_at, items[-1].id)
+        return CatalogPage(items=items, next_cursor=cursor)
 
     async def deactivate(self, product_id: UUID) -> None:
         await self.update(product_id, ProductUpdate(is_active=False))

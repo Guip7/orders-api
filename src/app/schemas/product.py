@@ -1,8 +1,9 @@
 import uuid
 from datetime import datetime
 from decimal import Decimal
+from typing import Self
 
-from pydantic import BaseModel, ConfigDict, Field, field_validator
+from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 
 
 class ProductCreate(BaseModel):
@@ -56,3 +57,34 @@ class StockAdjustment(BaseModel):
         if value == 0:
             raise ValueError("delta must be nonzero")
         return value
+
+
+class CatalogQuery(BaseModel):
+    model_config = ConfigDict(str_strip_whitespace=True, extra="forbid")
+    q: str | None = Field(
+        default=None, min_length=1, max_length=200, pattern=r"^[^\x00]+$"
+    )
+    min_price: Decimal | None = Field(
+        default=None, ge=0, max_digits=12, decimal_places=2
+    )
+    max_price: Decimal | None = Field(
+        default=None, ge=0, max_digits=12, decimal_places=2
+    )
+    in_stock: bool | None = None
+    limit: int = Field(default=20, ge=1, le=100)
+    cursor: str | None = Field(default=None, min_length=1, max_length=256)
+
+    @model_validator(mode="after")
+    def check_range(self) -> Self:
+        if (
+            self.min_price is not None
+            and self.max_price is not None
+            and self.min_price > self.max_price
+        ):
+            raise ValueError("min_price must not exceed max_price")
+        return self
+
+
+class CatalogPage(BaseModel):
+    items: list[ProductRead]
+    next_cursor: str | None

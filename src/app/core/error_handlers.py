@@ -6,6 +6,7 @@ from app.core.exceptions import (
     EmailAlreadyRegisteredError,
     InsufficientStockError,
     InvalidCredentialsError,
+    InvalidCursorError,
     InvalidTokenError,
     PermissionDeniedError,
     ProductNotFoundError,
@@ -71,3 +72,7 @@ def register_exception_handlers(app: FastAPI) -> None:
     @app.exception_handler(StockLimitError)
     async def limit(request: Request, exc: StockLimitError) -> JSONResponse:
         return JSONResponse(status_code=409, content={"detail": "stock limit exceeded"})
+
+    @app.exception_handler(InvalidCursorError)
+    async def invalid_cursor(request: Request, exc: InvalidCursorError) -> JSONResponse:
+        return JSONResponse(status_code=422, content={"detail": "invalid cursor"})
