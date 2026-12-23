@@ -2,7 +2,7 @@ from fastapi import FastAPI
 
 from app.core.config import get_settings
 from app.core.error_handlers import register_exception_handlers
-from app.routers import admin_products, auth, health, users
+from app.routers import admin_products, auth, health, products, users
 
 settings = get_settings()
 
@@ -24,3 +24,4 @@ app.include_router(health.router)
 app.include_router(auth.router)
 app.include_router(users.router)
 app.include_router(admin_products.router)
+app.include_router(products.router)

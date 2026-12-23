@@ -1,6 +1,8 @@
+from datetime import datetime
+from decimal import Decimal
 from uuid import UUID
 
-from sqlalchemy import BigInteger, cast, select, update
+from sqlalchemy import BigInteger, cast, select, tuple_, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.models.product import Product
@@ -37,3 +39,31 @@ class ProductRepository:
             .execution_options(populate_existing=True, synchronize_session=False)
         )
         return await self._session.scalar(statement)
+
+    async def list_active(
+        self,
+        *,
+        q: str | None,
+        min_price: Decimal | None,
+        max_price: Decimal | None,
+        in_stock: bool | None,
+        before: tuple[datetime, UUID] | None,
+        limit: int,
+    ) -> list[Product]:
+        query = select(Product).where(Product.is_active.is_(True))
+        if q is not None:
+            query = query.where(Product.name.icontains(q, autoescape=True))
+        if min_price is not None:
+            query = query.where(Product.price >= min_price)
+        if max_price is not None:
+            query = query.where(Product.price <= max_price)
+        if in_stock is not None:
+            query = query.where(
+                Product.stock_quantity > 0 if in_stock else Product.stock_quantity == 0
+            )
+        if before is not None:
+            query = query.where(tuple_(Product.created_at, Product.id) < before)
+        query = query.order_by(Product.created_at.desc(), Product.id.desc()).limit(
+            limit
+        )
+        return list(await self._session.scalars(query))

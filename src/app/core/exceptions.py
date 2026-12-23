@@ -36,3 +36,7 @@ class InsufficientStockError(Exception):
 
 class StockLimitError(Exception):
     """O saldo ultrapassaria a capacidade da coluna de estoque."""
+
+
+class InvalidCursorError(Exception):
+    """Marcador de página inválido."""
