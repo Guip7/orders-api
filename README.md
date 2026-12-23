@@ -61,3 +61,36 @@ API em http://localhost:8000/docs. Para derrubar: `docker compose down`
 - [PRD](docs/prd.md)
 - [ADR 001: Stack base](docs/adr/001-stack.md)
 
+### Histórico das migrations de produtos
+
+A revisão `e8c10507c55e` cria a tabela `products`, suas restrições e o
+índice único de SKU. A revisão seguinte, `8b1aaeea8573`, é uma migration
+sem operações de esquema: seus métodos `upgrade` e `downgrade` são vazios
+(`pass`).
+
+**Decisão:** manter essa revisão no histórico do Alembic. Mesmo sem mudar
+as tabelas, ela pode estar registrada em `alembic_version` de um banco
+que já executou as migrations. Remover ou alterar seu identificador pode
+impedir o Alembic de localizar a revisão e interromper futuros upgrades
+ou downgrades. Não foi possível verificar todos os bancos existentes;
+um `alembic current` sem hash em um ambiente não prova que os demais
+ambientes nunca aplicaram essa revisão.
+
+Antes de aplicar migrations, confirme que está conectado ao banco correto
+sem expor credenciais e consulte:
+
+    uv run alembic heads
+    uv run alembic current
+    uv run alembic history
+
+Se não houver revisão registrada, verifique também se as tabelas da aplicação
+já existem: ausência de hash não significa ausência de estrutura. Em um banco
+novo, sem estrutura da aplicação, use as migrations existentes com
+`uv run alembic upgrade head`. Não gere outra migration inicial nem use
+`stamp head` como atalho. Se houver tabelas sem histórico, investigue antes
+de aplicar ou carimbar qualquer revisão.
+
+Não execute downgrade em bancos com dados importantes sem backup e avaliação
+do impacto. Qualquer futura remoção da revisão vazia exige confirmação de
+que nenhum banco depende dela e validação da cadeia (uma única head, upgrade
+e downgrade em PostgreSQL descartável).
